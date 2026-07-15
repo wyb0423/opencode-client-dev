@@ -1,7 +1,7 @@
 {
   "name": "opencode-sdk-client",
   "version": "1.0.0",
-  "description": "A TypeScript client library wrapping @opencode-ai/sdk with high-level abstractions for session management, file operations, event handling, and more.",
+  "description": "A TypeScript client library wrapping @mimo-ai/sdk with high-level abstractions for session management, file operations, event handling, and more.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,7 +20,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@opencode-ai/sdk": "^1.18.1"
+    "@mimo-ai/sdk": "^0.1.5"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

@@ -13,7 +13,7 @@ import type {
   AssistantMessage,
   Part,
   FileDiff,
-} from "@opencode-ai/sdk/client";
+} from "@mimo-ai/sdk/client";
 import { unwrapResult } from "../utils/helpers.js";
 
 // ─── 类型定义 ────────────────────────────────────────────────

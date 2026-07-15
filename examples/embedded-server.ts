@@ -1,32 +1,32 @@
 /**
  * 示例：内嵌 server（一体化启动）
  *
- * 演示 opencode SDK 文档中的首选模式 —— 无需提前在另一个终端手动
- * 执行 `opencode serve`，而是通过 `createEmbeddedClient()` 一次性
+ * 演示 mimo SDK 文档中的首选模式 —— 无需提前在另一个终端手动
+ * 执行 `mimo serve`，而是通过 `createEmbeddedClient()` 一次性
  * 启动 server 子进程并获得与之连接好的 client。
  *
  * 实现说明：`createEmbeddedClient` 底层通过 `cross-spawn` 拉起本机
- * PATH 中的 `opencode` 可执行文件（`opencode serve ...`），因此本机
- * 仍需已安装 opencode CLI；区别在于你不需要自己手动启动/管理这个
+ * PATH 中的 `mimo` 可执行文件（`mimo serve ...`），因此本机
+ * 仍需已安装 mimo CLI；区别在于你不需要自己手动启动/管理这个
  * server 进程 —— 启动、就绪等待、以及退出时的关闭都由 SDK 完成。
  *
  * 运行方式：
  *   npx tsx examples/embedded-server.ts
  *
- * 前提：本机 PATH 中可用 `opencode` 命令（无需手动执行 `opencode serve`）
+ * 前提：本机 PATH 中可用 `mimo` 命令（无需手动执行 `mimo serve`）
  */
 
 import { createEmbeddedClient, ConfigManager } from "../src/index.js";
 
 async function main() {
   console.log("─".repeat(50));
-  console.log("OpenCode SDK Client — 内嵌 server 示例");
+  console.log("MiMoCode SDK Client — 内嵌 server 示例");
   console.log("─".repeat(50));
 
   // 1. 启动内嵌 server 并获得连接好的 client。
   //    autoCleanup 默认为 true：进程收到 SIGINT/SIGTERM 时会自动调用
   //    server.close()，因此按 Ctrl+C 中断本示例也能正常回收子进程。
-  console.log("\n🚀 启动内嵌 opencode server...");
+  console.log("\n🚀 启动内嵌 mimo server...");
   const { client, server } = await createEmbeddedClient();
   console.log(`  ✓ server 已就绪: ${server.url}`);
 

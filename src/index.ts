@@ -1,7 +1,7 @@
 /**
  * OpenCode SDK Client — 统一导出入口
  *
- * 本模块封装了 @opencode-ai/sdk，提供了更高层次的抽象和便捷工具，
+ * 本模块封装了 @mimo-ai/sdk，提供了更高层次的抽象和便捷工具，
  * 涵盖会话管理、文件操作、事件订阅、配置管理等常见使用场景。
  *
  * @example
@@ -22,6 +22,8 @@ export {
   createServer,
   registerShutdownHandler,
   type ClientFactoryConfig,
+  type MimoServer,
+  type MimoServerOptions,
   type EmbeddedServer,
   type EmbeddedServerOptions,
 } from "./client.js";

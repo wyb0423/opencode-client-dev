@@ -5,7 +5,7 @@
  * 包括获取当前配置、更新配置项、列出 provider 等。
  */
 
-import type { OpencodeClient, Config, Provider } from "@opencode-ai/sdk/client";
+import type { OpencodeClient, Config, Provider } from "@mimo-ai/sdk/client";
 import { unwrapResult } from "../utils/helpers.js";
 
 /**

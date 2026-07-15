@@ -1,10 +1,10 @@
-# OpenCode SDK Client
+# MiMoCode SDK Client
 
-基于 `@opencode-ai/sdk` (v1.18.1) 的 TypeScript 客户端封装库。提供高层次的抽象和便捷工具，涵盖会话管理、文件操作、事件订阅、配置管理等常见使用场景，帮助开发者快速上手 opencode 集成开发。
+基于 `@mimo-ai/sdk` (v0.1.5) 的 TypeScript 客户端封装库。提供高层次的抽象和便捷工具，涵盖会话管理、文件操作、事件订阅、配置管理等常见使用场景，帮助开发者快速上手 mimo 集成开发。
 
 ## 特性
 
-- **两种连接方式** — 连接已运行的 `opencode serve`，或用一行代码内嵌启动一个 server
+- **两种连接方式** — 连接已运行的 `mimo serve`，或用一行代码内嵌启动一个 server
 - **会话管理** — 创建、查询、Fork、Prompt 发送、Diff 获取、会话汇总
 - **文件操作** — 文件读取、目录列出、文件查找、文本搜索、符号搜索
 - **事件订阅** — 基于 EventEmitter 的 SSE 事件流封装，支持项目级/全局级两种范围、自动重连和指数退避
@@ -29,7 +29,7 @@ const client = createClient({ directory: '/path/to/your/project' });
 
 // 2. 检测连通性
 const ok = await pingClient(client);
-if (!ok) throw new Error('opencode server 未运行');
+if (!ok) throw new Error('mimo server 未运行');
 
 // 3. 创建会话并发送 prompt
 const session = await SessionManager.createSession(client, {
@@ -51,22 +51,22 @@ const todos = await FileOperations.findText(client, 'TODO');
 
 ## 两种连接方式
 
-`@opencode-ai/sdk` 支持两种使用姿势，本库对两者都做了封装：
+`@mimo-ai/sdk` 支持两种使用姿势，本库对两者都做了封装：
 
 ### 方式一：连接到已运行的 server（`createClient`）
 
-适合你已经在另一个终端 / 作为常驻服务运行了 `opencode serve` 的场景，多个客户端可共享同一个 server 实例。
+适合你已经在另一个终端 / 作为常驻服务运行了 `mimo serve` 的场景，多个客户端可共享同一个 server 实例。
 
 ```ts
 import { createClient, pingClient } from 'opencode-sdk-client';
 
 const client = createClient({ directory: '/path/to/your/project' });
-if (!(await pingClient(client))) throw new Error('opencode server 未运行');
+if (!(await pingClient(client))) throw new Error('mimo server 未运行');
 ```
 
 ### 方式二：内嵌启动一个 server（`createEmbeddedClient`）
 
-适合一次性脚本、测试、CI 等场景 —— 无需提前手动启动 server，SDK 会通过 `createOpencode()` 自动拉起一个 `opencode serve` 子进程并返回与之连接好的 client。进程退出（含 `Ctrl+C`）时会自动关闭该子进程，无需手动清理。
+适合一次性脚本、测试、CI 等场景 —— 无需提前手动启动 server，SDK 会通过 `createOpencode()` 自动拉起一个 `mimo serve` 子进程并返回与之连接好的 client。进程退出（含 `Ctrl+C`）时会自动关闭该子进程，无需手动清理。
 
 ```ts
 import { createEmbeddedClient } from 'opencode-sdk-client';
@@ -81,7 +81,7 @@ server.close(); // 正常退出路径下显式关闭；异常退出/Ctrl+C 由�
 
 若只需要 server 本身（自己管理 client），可以用 `createServer()`；若需要完全自行处理进程信号，传入 `{ autoCleanup: false }` 关闭自动注册的 `SIGINT`/`SIGTERM` 处理器。
 
-> **注意**：这两种方式底层调用的都是本机 PATH 中的 `opencode` 可执行文件（内嵌方式通过子进程拉起 `opencode serve`），因此无论哪种方式都需要本机已安装 opencode CLI。
+> **注意**：这两种方式底层调用的都是本机 PATH 中的 `mimo` 可执行文件（内嵌方式通过子进程拉起 `mimo serve`），因此无论哪种方式都需要本机已安装 mimo CLI。
 
 ## 安全说明
 
@@ -114,7 +114,7 @@ opencode-dev/
 │   ├── basic-connect.ts      # 基础连接与项目信息
 │   ├── session-management.ts # 会话管理示例
 │   ├── file-operations.ts    # 文件操作示例
-│   └── embedded-server.ts    # 内嵌 server 示例（无需手动启动 opencode serve）
+│   └── embedded-server.ts    # 内嵌 server 示例（无需手动启动 mimo serve）
 ├── package.json
 ├── tsconfig.json             # 主项目 tsconfig（仅覆盖 src/）
 ├── tsconfig.examples.json    # 用于类型检查 examples/ 的独立 tsconfig
@@ -129,9 +129,9 @@ opencode-dev/
 
 | 函数 | 说明 |
 |------|------|
-| `createClient(config?)` | 连接到已运行的 opencode server，创建新的 OpencodeClient 实例 |
+| `createClient(config?)` | 连接到已运行的 mimo server，创建新的 OpencodeClient 实例 |
 | `getOrCreateClient(config?)` | 获取或创建单例客户端（连接已运行的 server） |
-| `pingClient(client)` | 检测与 opencode server 的连通性 |
+| `pingClient(client)` | 检测与 mimo server 的连通性 |
 | `createEmbeddedClient(options?)` | 内嵌启动 server 并返回 `{ client, server }`（`autoCleanup` 默认 `true`） |
 | `createServer(options?)` | 仅内嵌启动 server，返回 `{ url, close() }`（`autoCleanup` 默认 `true`） |
 | `registerShutdownHandler(server)` | 手动为任意 `{ close() }` 注册 `SIGINT`/`SIGTERM` 自动关闭，返回取消注册函数 |
@@ -224,20 +224,20 @@ await subscriber.stop();
 
 ## 已知限制
 
-SDK 包同时导出了一个 `./v2` 子路径（`@opencode-ai/sdk/v2`），带有结构化输出支持（`OutputFormat`、`StructuredOutputError`、`retryCount` 等）。经核对，该子路径存在大量重复编号的类（`Session`/`Session2`/`Session3`、`Config`/`Config2`、`Auth`/`Auth2`、`Permission`/`Permission2`/`Permission3` 等），是明显尚未稳定的生成代码，且包的根导出（`.`，即本库依赖的入口）解析到的是 v1（`dist/index.d.ts`）。**本库刻意只封装 v1**，未采用 v2 / 结构化输出能力 —— 如果你的场景强依赖结构化输出，需要直接使用 `@opencode-ai/sdk/v2`（不在本库封装范围内），并自行承担该子路径尚不稳定的风险。
+SDK 包同时导出了一个 `./v2` 子路径（`@mimo-ai/sdk/v2`），带有结构化输出支持（`OutputFormat`、`StructuredOutputError`、`retryCount` 等）。经核对，该子路径存在大量重复编号的类（`Session`/`Session2`/`Session3`、`Config`/`Config2`、`Auth`/`Auth2`、`Permission`/`Permission2`/`Permission3` 等），是明显尚未稳定的生成代码，且包的根导出（`.`，即本库依赖的入口）解析到的是 v1（`dist/index.d.ts`）。**本库刻意只封装 v1**，未采用 v2 / 结构化输出能力 —— 如果你的场景强依赖结构化输出，需要直接使用 `@mimo-ai/sdk/v2`（不在本库封装范围内），并自行承担该子路径尚不稳定的风险。
 
 ## 运行示例
 
-`basic-connect.ts` / `session-management.ts` / `file-operations.ts` 三个示例连接的是**已运行**的 opencode server，需要先手动启动；`embedded-server.ts` 则会自己拉起并管理 server 子进程，不需要提前启动。
+`basic-connect.ts` / `session-management.ts` / `file-operations.ts` 三个示例连接的是**已运行**的 mimo server，需要先手动启动；`embedded-server.ts` 则会自己拉起并管理 server 子进程，不需要提前启动。
 
 ```bash
-# 基础连接示例（需要本地已运行 opencode server）
+# 基础连接示例（需要本地已运行 mimo server）
 npx tsx examples/basic-connect.ts
 
-# 会话管理示例（需要本地已运行 opencode server）
+# 会话管理示例（需要本地已运行 mimo server）
 npx tsx examples/session-management.ts
 
-# 文件操作示例（需要本地已运行 opencode server）
+# 文件操作示例（需要本地已运行 mimo server）
 npx tsx examples/file-operations.ts
 
 # 内嵌 server 示例（无需手动启动，自动拉起/关闭子进程）
@@ -257,7 +257,7 @@ npm run clean           # 清理构建产物
 
 ## 依赖
 
-- `@opencode-ai/sdk` ^1.18.1 — OpenCode 服务端 SDK
+- `@mimo-ai/sdk` ^1.18.1 — MiMoCode 服务端 SDK
 - TypeScript ^5.8 — 类型系统和编译工具
 - Node.js >= 22 — 运行环境
 

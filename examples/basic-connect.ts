@@ -6,24 +6,24 @@
  * 运行方式：
  *   npx tsx examples/basic-connect.ts
  *
- * 前提：本地需要运行 opencode server
+ * 前提：本地需要运行 mimo server
  */
 
 import { createClient, pingClient } from "../src/client.js";
 
 async function main() {
   console.log("─".repeat(50));
-  console.log("OpenCode SDK Client — 基础连接示例");
+  console.log("MiMoCode SDK Client — 基础连接示例");
   console.log("─".repeat(50));
 
-  // 1. 创建客户端（自动连接当前目录对应的 opencode 项目）
+  // 1. 创建客户端（自动连接当前目录对应的 mimo 项目）
   const client = createClient({ directory: process.cwd() });
   console.log("\n✓ 客户端已创建");
 
   // 2. 检测连通性
   const isAlive = await pingClient(client);
   if (!isAlive) {
-    console.error("✗ 无法连接到 opencode server，请确保 opencode 正在运行");
+    console.error("✗ 无法连接到 mimo server，请确保 mimo 正在运行");
     process.exit(1);
   }
   console.log("✓ 服务端连通正常");

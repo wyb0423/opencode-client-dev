@@ -12,7 +12,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import type { OpencodeClient, Event, GlobalEvent } from "@opencode-ai/sdk/client";
+import type { OpencodeClient, Event, GlobalEvent } from "@mimo-ai/sdk/client";
 
 // ─── 事件类型映射 ────────────────────────────────────────────
 

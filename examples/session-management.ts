@@ -6,14 +6,14 @@
  * 运行方式：
  *   npx tsx examples/session-management.ts
  *
- * 前提：本地需要运行 opencode server
+ * 前提：本地需要运行 mimo server
  */
 
 import { createClient, SessionManager } from "../src/index.js";
 
 async function main() {
   console.log("─".repeat(50));
-  console.log("OpenCode SDK Client — 会话管理示例");
+  console.log("MiMoCode SDK Client — 会话管理示例");
   console.log("─".repeat(50));
 
   const client = createClient({ directory: process.cwd() });

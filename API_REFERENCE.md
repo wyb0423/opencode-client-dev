@@ -1,8 +1,8 @@
-# API 参考 — OpenCode SDK 速查表
+# API 参考 — MiMoCode SDK 速查表
 
-本文档列出 `@opencode-ai/sdk` 中 `OpencodeClient` 的核心 API 端点，供开发时快速查阅。
+本文档列出 `@mimo-ai/sdk` 中 `OpencodeClient` 的核心 API 端点，供开发时快速查阅。
 
-> 更完整的类型定义请参考 SDK 自带的 `.d.ts` 文件：`node_modules/@opencode-ai/sdk/dist/gen/sdk.gen.d.ts`
+> 更完整的类型定义请参考 SDK 自带的 `.d.ts` 文件：`node_modules/@mimo-ai/sdk/dist/gen/sdk.gen.d.ts`
 
 ---
 

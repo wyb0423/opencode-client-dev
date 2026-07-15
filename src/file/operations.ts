@@ -11,7 +11,7 @@ import type {
   FileContent,
   File,
   Symbol as SdkSymbol,
-} from "@opencode-ai/sdk/client";
+} from "@mimo-ai/sdk/client";
 import { unwrapResult } from "../utils/helpers.js";
 
 /**
