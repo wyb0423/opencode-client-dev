@@ -1,0 +1,27 @@
+{
+  "name": "opencode-sdk-client",
+  "version": "1.0.0",
+  "description": "A TypeScript client library wrapping @opencode-ai/sdk with high-level abstractions for session management, file operations, event handling, and more.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.18.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "@types/node": "^24.12.2"
+  }
+}
