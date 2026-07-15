@@ -18,7 +18,12 @@ export {
   createClient,
   getOrCreateClient,
   pingClient,
+  createEmbeddedClient,
+  createServer,
+  registerShutdownHandler,
   type ClientFactoryConfig,
+  type EmbeddedServer,
+  type EmbeddedServerOptions,
 } from "./client.js";
 
 // 会话管理
@@ -36,7 +41,9 @@ export { ConfigManager } from "./config/index.js";
 // 工具函数
 export {
   formatErrorMessage,
+  unwrapResult,
   withTimeout,
   withRetry,
+  type SdkResult,
   type RetryOptions,
 } from "./utils/index.js";

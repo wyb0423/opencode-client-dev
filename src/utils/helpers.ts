@@ -33,6 +33,43 @@ export function formatErrorMessage(error: unknown): string {
   return JSON.stringify(error);
 }
 
+/**
+ * opencode SDK 各接口返回的标准结果结构（`{ data, error }`）。
+ * 默认配置下 SDK 不会抛出异常（`throwOnError: false`），
+ * 需要调用方自行检查 `error` 字段。
+ */
+export interface SdkResult<T> {
+  data?: T;
+  error?: unknown;
+}
+
+/**
+ * 统一解包 SDK 的 `{ data, error }` 结果。
+ *
+ * 存在 `error` 时抛出格式化后的错误，否则返回 `data`。
+ * 用于替代各模块中重复的 `if (result.error) throw ...` 样板代码。
+ *
+ * 注意：部分接口（如 204 No Content）成功时 `data` 本身就是 `undefined`，
+ * 因此本函数不会对"缺失 data"额外报错——是否存在 `error` 才是判断成功与否的依据，
+ * 这与 SDK 自身的设计（`data`/`error` 互斥）保持一致。
+ *
+ * @param result - SDK 方法返回的 `{ data, error }` 结果
+ * @param context - 错误信息前缀，用于说明失败的操作（如 "创建会话失败"）
+ * @returns 解包后的 `data`
+ *
+ * @example
+ * ```ts
+ * const result = await client.session.list();
+ * const sessions = unwrapResult(result, "列出会话失败");
+ * ```
+ */
+export function unwrapResult<T>(result: SdkResult<T>, context: string): T {
+  if (result.error) {
+    throw new Error(`${context}: ${formatErrorMessage(result.error)}`);
+  }
+  return result.data as T;
+}
+
 // ─── 超时控制 ────────────────────────────────────────────────
 
 /**

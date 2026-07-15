@@ -22,12 +22,10 @@ async function main() {
   console.log("\n📁 列出根目录:");
   try {
     const entries = await FileOperations.listDirectory(client, ".");
-    if (Array.isArray(entries)) {
-      entries.forEach((entry: any) => {
-        const typeIcon = entry.type === "directory" ? "📁" : "📄";
-        console.log(`  ${typeIcon} ${entry.name ?? entry.path ?? "(未知)"}`);
-      });
-    }
+    entries.forEach((entry) => {
+      const typeIcon = entry.type === "directory" ? "📁" : "📄";
+      console.log(`  ${typeIcon} ${entry.name}`);
+    });
   } catch (err) {
     console.error("  ✗ 列出目录失败:", err);
   }
@@ -36,11 +34,9 @@ async function main() {
   console.log("\n📁 列出 src/ 目录:");
   try {
     const srcEntries = await FileOperations.listDirectory(client, "src");
-    if (Array.isArray(srcEntries)) {
-      srcEntries.forEach((entry: any) => {
-        console.log(`  📄 ${entry.name ?? entry.path ?? "(未知)"}`);
-      });
-    }
+    srcEntries.forEach((entry) => {
+      console.log(`  📄 ${entry.name}`);
+    });
   } catch (err) {
     console.error("  ✗ 列出 src 目录失败:", err);
   }
@@ -48,11 +44,9 @@ async function main() {
   // 3. 读取文件
   console.log("\n📖 读取 package.json:");
   try {
-    const content = await FileOperations.readFile(client, "package.json");
+    const file = await FileOperations.readFile(client, "package.json");
     console.log(`  ┌─ package.json 内容 ─────────────────`);
-    (typeof content === "string" ? content : JSON.stringify(content, null, 2))
-      .split("\n")
-      .forEach((line) => console.log(`  │ ${line}`));
+    file.content.split("\n").forEach((line) => console.log(`  │ ${line}`));
     console.log(`  └──────────────────────────────────────`);
   } catch (err) {
     console.error("  ✗ 读取文件失败:", err);
@@ -62,34 +56,25 @@ async function main() {
   console.log("\n🔍 查找 .ts 文件:");
   try {
     const tsFiles = await FileOperations.findFiles(client, "**/*.ts");
-    if (Array.isArray(tsFiles)) {
-      const fileList = tsFiles.slice(0, 20);
-      fileList.forEach((f: any) => {
-        console.log(`  📄 ${typeof f === "string" ? f : f.path ?? f.file ?? f}`);
-      });
-      if (tsFiles.length > 20) {
-        console.log(`  ... 还有 ${tsFiles.length - 20} 个文件`);
-      }
-      console.log(`  (共找到 ${tsFiles.length} 个文件)`);
+    tsFiles.slice(0, 20).forEach((path) => console.log(`  📄 ${path}`));
+    if (tsFiles.length > 20) {
+      console.log(`  ... 还有 ${tsFiles.length - 20} 个文件`);
     }
+    console.log(`  (共找到 ${tsFiles.length} 个文件)`);
   } catch (err) {
     console.error("  ✗ 查找文件失败:", err);
   }
 
-  // 5. 搜索文本
+  // 5. 搜索文本（结果为 ripgrep JSON 格式：path.text / line_number / lines.text）
   console.log("\n🔎 搜索文本 'TODO':");
   try {
     const results = await FileOperations.findText(client, "TODO");
-    if (Array.isArray(results)) {
-      if (results.length === 0) {
-        console.log("  (未找到匹配)");
-      } else {
-        results.slice(0, 10).forEach((r: any) => {
-          const file = r.file ?? r.path ?? r;
-          const line = r.line ?? r.lineNumber ?? "?";
-          console.log(`  ${file}:${line}`);
-        });
-      }
+    if (results.length === 0) {
+      console.log("  (未找到匹配)");
+    } else {
+      results.slice(0, 10).forEach((r) => {
+        console.log(`  ${r.path.text}:${r.line_number}  ${r.lines.text.trim()}`);
+      });
     }
   } catch (err) {
     console.error("  ✗ 搜索文本失败:", err);
@@ -99,12 +84,7 @@ async function main() {
   console.log("\n🔎 搜索符号 'SessionManager':");
   try {
     const symbols = await FileOperations.findSymbols(client, "SessionManager");
-    if (Array.isArray(symbols)) {
-      symbols.forEach((s: any) => {
-        const name = s.name ?? s.symbol ?? JSON.stringify(s);
-        console.log(`  🏷 ${name}`);
-      });
-    }
+    symbols.forEach((s) => console.log(`  🏷 ${s.name}  (${s.location.uri})`));
   } catch (err) {
     console.error("  ✗ 搜索符号失败:", err);
   }
@@ -113,7 +93,11 @@ async function main() {
   console.log("\n📊 获取文件状态:");
   try {
     const status = await FileOperations.getFileStatus(client);
-    console.log(`  ✓ 状态: ${JSON.stringify(status).slice(0, 200)}`);
+    if (status.length === 0) {
+      console.log("  (无变更文件)");
+    } else {
+      status.forEach((f) => console.log(`  ${f.status}  ${f.path}  (+${f.added} -${f.removed})`));
+    }
   } catch (err) {
     console.error("  ✗ 获取文件状态失败:", err);
   }

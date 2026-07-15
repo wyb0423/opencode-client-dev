@@ -22,8 +22,8 @@ async function main() {
   console.log("\n📋 已有会话列表:");
   try {
     const sessions = await SessionManager.listSessions(client);
-    if (Array.isArray(sessions) && sessions.length > 0) {
-      sessions.forEach((s: any, i: number) => {
+    if (sessions.length > 0) {
+      sessions.forEach((s, i) => {
         console.log(`  ${i + 1}. [${s.id}] ${s.title ?? "(无标题)"}`);
       });
     } else {
@@ -35,20 +35,15 @@ async function main() {
 
   // 2. 创建新会话
   console.log("\n🆕 创建新会话...");
-  let sessionID: string | undefined;
+  let sessionID: string;
   try {
     const session = await SessionManager.createSession(client, {
       title: "SDK 客户端测试会话",
     });
-    console.log(`  ✓ 会话已创建: ${(session as any)?.id}`);
-    sessionID = (session as any)?.id;
+    console.log(`  ✓ 会话已创建: ${session.id}`);
+    sessionID = session.id;
   } catch (err) {
     console.error("  ✗ 创建会话失败:", err);
-    return;
-  }
-
-  if (!sessionID) {
-    console.error("  ✗ 未获取到会话 ID");
     return;
   }
 
@@ -85,21 +80,19 @@ async function main() {
     console.error("  ✗ 发送 prompt 失败:", err);
   }
 
-  // 6. 获取消息列表
+  // 6. 获取消息列表（每条记录为 { info, parts }，文本内容在 parts 中）
   console.log("\n📨 获取消息列表...");
   try {
     const messages = await SessionManager.getMessages(client, sessionID);
-    if (Array.isArray(messages)) {
-      console.log(`  ✓ 共有 ${messages.length} 条消息`);
-      messages.slice(-3).forEach((m: any, i: number) => {
-        const role = m.role ?? "unknown";
-        const preview =
-          typeof m.content === "string"
-            ? m.content.slice(0, 100)
-            : JSON.stringify(m).slice(0, 100);
-        console.log(`  ${i + 1}. [${role}] ${preview}...`);
-      });
-    }
+    console.log(`  ✓ 共有 ${messages.length} 条消息`);
+    messages.slice(-3).forEach(({ info, parts }, i) => {
+      const text = parts
+        .filter((p) => p.type === "text")
+        .map((p) => p.text)
+        .join(" ")
+        .slice(0, 100);
+      console.log(`  ${i + 1}. [${info.role}] ${text}...`);
+    });
   } catch (err) {
     console.error("  ✗ 获取消息列表失败:", err);
   }
@@ -108,7 +101,11 @@ async function main() {
   console.log("\n📝 获取会话 diff...");
   try {
     const diff = await SessionManager.getSessionDiff(client, sessionID);
-    console.log(`  ✓ Diff 数据: ${JSON.stringify(diff).slice(0, 300)}`);
+    if (diff.length === 0) {
+      console.log("  (无文件变更)");
+    } else {
+      diff.forEach((d) => console.log(`  ${d.file}  (+${d.additions} -${d.deletions})`));
+    }
   } catch (err) {
     console.error("  ✗ 获取 diff 失败:", err);
   }

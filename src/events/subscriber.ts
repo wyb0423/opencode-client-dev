@@ -3,25 +3,24 @@
  *
  * 基于 Node.js EventEmitter 封装 opencode 的 SSE 事件流，
  * 提供类型安全的事件监听和自动重连机制。
+ *
+ * opencode 提供两个 SSE 端点：
+ * - `client.event.subscribe()`（项目级，`/event`）——仅推送当前 client 所属项目/目录的事件；
+ * - `client.global.event()`（全局级，`/global/event`）——推送跨项目实例的事件，
+ *   每条事件额外带有 `directory` 字段标明来源目录。
+ * 通过构造函数的 `scope` 选项在两者间切换。
  */
 
 import { EventEmitter } from "node:events";
-import type { OpencodeClient } from "@opencode-ai/sdk/client";
+import type { OpencodeClient, Event, GlobalEvent } from "@opencode-ai/sdk/client";
 
 // ─── 事件类型映射 ────────────────────────────────────────────
 
 /**
- * opencode 服务端事件类型。
- *
- * 订阅后可以监听到对应类型的事件推送。
+ * opencode 服务端事件类型，直接派生自 SDK 的 `Event` 联合类型，
+ * 因此会随 SDK 版本自动同步、不需要手工维护事件名称列表。
  */
-export type OpencodeEventType =
-  | "server.instance.disposed"
-  | "installation.updated"
-  | "installation.update-available"
-  | "lsp.client.diagnostics"
-  | "lsp.updated"
-  | string; // 兼容未来新增的事件类型
+export type OpencodeEventType = Event["type"];
 
 // ─── 重连配置 ────────────────────────────────────────────────
 
@@ -33,6 +32,12 @@ export interface ReconnectOptions {
   retryDelay?: number;
   /** 重连间隔增长因子（指数退避），默认 2 */
   backoffFactor?: number;
+  /**
+   * 订阅范围，默认 `"project"`：
+   * - `"project"`：仅当前 client 所属项目/目录的事件（`/event`）
+   * - `"global"`：跨项目实例的全局事件（`/global/event`），事件数据中会附带 `directory` 字段
+   */
+  scope?: "project" | "global";
 }
 
 // ─── EventSubscriber 类 ──────────────────────────────────────
@@ -40,8 +45,7 @@ export interface ReconnectOptions {
 /**
  * EventSubscriber — 基于 EventEmitter 的 opencode 事件订阅器。
  *
- * 封装了 `client.event.subscribe()` 的 SSE 流，
- * 将原始事件流转化为 Node.js EventEmitter 事件，
+ * 封装了 SSE 事件流，将原始事件流转化为 Node.js EventEmitter 事件，
  * 支持自动重连和指数退避。
  *
  * @example
@@ -59,11 +63,13 @@ export class EventSubscriber extends EventEmitter {
   private client: OpencodeClient;
   private abortController: AbortController | null = null;
   private running = false;
-  private reconnectOptions: Required<ReconnectOptions>;
+  private scope: "project" | "global";
+  private reconnectOptions: Required<Omit<ReconnectOptions, "scope">>;
 
   constructor(client: OpencodeClient, options?: ReconnectOptions) {
     super();
     this.client = client;
+    this.scope = options?.scope ?? "project";
     this.reconnectOptions = {
       maxRetries: options?.maxRetries ?? 5,
       retryDelay: options?.retryDelay ?? 1000,
@@ -88,27 +94,24 @@ export class EventSubscriber extends EventEmitter {
 
     while (this.running) {
       try {
-        // 订阅 opencode 事件 SSE 流
-        const sseResult = await this.client.event.subscribe({
-          signal: this.abortController.signal,
-        });
-
-        // 重置重试计数（成功连接后）
-        retryCount = 0;
-
-        // ServerSentEventsResult 提供 .stream 属性（AsyncGenerator）
-        const stream = sseResult.stream;
-
-        for await (const event of stream) {
-          if (!this.running) break;
-
-          const eventType = (event as any)?.type ?? "unknown";
-          const eventData = (event as any)?.properties ?? event;
-
-          // 触发特定类型事件
-          this.emit(eventType, eventData);
-          // 同时触发 '*' 通配符事件，便于统一监听
-          this.emit("*", { type: eventType, data: eventData });
+        if (this.scope === "global") {
+          const sseResult = await this.client.global.event({
+            signal: this.abortController.signal,
+          });
+          retryCount = 0;
+          for await (const event of sseResult.stream) {
+            if (!this.running) break;
+            this.emitGlobalEvent(event);
+          }
+        } else {
+          const sseResult = await this.client.event.subscribe({
+            signal: this.abortController.signal,
+          });
+          retryCount = 0;
+          for await (const event of sseResult.stream) {
+            if (!this.running) break;
+            this.emitProjectEvent(event);
+          }
         }
       } catch (err) {
         if (!this.running) break;
@@ -133,6 +136,19 @@ export class EventSubscriber extends EventEmitter {
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
+  }
+
+  /** 触发项目级事件（`type`/`properties` 两种监听方式） */
+  private emitProjectEvent(event: Event): void {
+    this.emit(event.type, event.properties);
+    this.emit("*", { type: event.type, data: event.properties });
+  }
+
+  /** 触发全局事件，附带来源 `directory` */
+  private emitGlobalEvent(event: GlobalEvent): void {
+    const data = { ...event.payload.properties, directory: event.directory };
+    this.emit(event.payload.type, data);
+    this.emit("*", { type: event.payload.type, data });
   }
 
   /**

@@ -5,7 +5,16 @@
  * 包括：会话 CRUD、发送 prompt、fork、diff、汇总等。
  */
 
-import type { OpencodeClient } from "@opencode-ai/sdk/client";
+import type {
+  OpencodeClient,
+  Session,
+  SessionStatus,
+  Message,
+  AssistantMessage,
+  Part,
+  FileDiff,
+} from "@opencode-ai/sdk/client";
+import { unwrapResult } from "../utils/helpers.js";
 
 // ─── 类型定义 ────────────────────────────────────────────────
 
@@ -19,12 +28,26 @@ export interface CreateSessionParams {
   directory?: string;
 }
 
-/** Prompt 发送结果 */
+/** 发送 prompt 时的可选参数 */
+export interface SendPromptOptions {
+  /** 指定使用的模型（不传则使用会话/项目默认模型） */
+  model?: { providerID: string; modelID: string };
+  /** 指定使用的 agent（不传则使用默认 agent） */
+  agent?: string;
+  /** 覆盖本次请求的系统提示词 */
+  system?: string;
+  /** 项目目录（可选） */
+  directory?: string;
+}
+
+/** 同步 prompt 发送结果 */
 export interface PromptResult {
   /** 会话 ID */
   sessionID: string;
-  /** 响应数据 */
-  data: unknown;
+  /** 生成的助手消息元信息 */
+  info: AssistantMessage;
+  /** 消息内容分片（文本、工具调用等） */
+  parts: Part[];
 }
 
 // ─── 会话管理器 ──────────────────────────────────────────────
@@ -42,12 +65,9 @@ export class SessionManager {
    * @param client - OpencodeClient 实例
    * @returns 会话列表
    */
-  static async listSessions(client: OpencodeClient) {
+  static async listSessions(client: OpencodeClient): Promise<Session[]> {
     const result = await client.session.list();
-    if (result.error) {
-      throw new Error(`列出会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "列出会话失败");
   }
 
   /**
@@ -60,7 +80,7 @@ export class SessionManager {
   static async createSession(
     client: OpencodeClient,
     params?: CreateSessionParams,
-  ) {
+  ): Promise<Session> {
     const result = await client.session.create({
       body: {
         title: params?.title,
@@ -70,11 +90,7 @@ export class SessionManager {
         directory: params?.directory,
       },
     });
-
-    if (result.error) {
-      throw new Error(`创建会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "创建会话失败");
   }
 
   /**
@@ -84,15 +100,11 @@ export class SessionManager {
    * @param sessionID - 会话 ID
    * @returns 会话详情
    */
-  static async getSession(client: OpencodeClient, sessionID: string) {
+  static async getSession(client: OpencodeClient, sessionID: string): Promise<Session> {
     const result = await client.session.get({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`获取会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "获取会话失败");
   }
 
   /**
@@ -103,73 +115,77 @@ export class SessionManager {
    * @param client - OpencodeClient 实例
    * @param sessionID - 目标会话 ID
    * @param message - 要发送的消息文本内容
-   * @returns 响应结果（包含 sessionID 和响应数据）
+   * @param options - 可选的模型/agent/system 覆盖参数
+   * @returns 响应结果（包含 sessionID、消息元信息与内容分片）
    */
   static async sendPrompt(
     client: OpencodeClient,
     sessionID: string,
     message: string,
-  ) {
+    options?: SendPromptOptions,
+  ): Promise<PromptResult> {
     const result = await client.session.prompt({
       path: { id: sessionID },
+      query: { directory: options?.directory },
       body: {
+        model: options?.model,
+        agent: options?.agent,
+        system: options?.system,
         parts: [{ type: "text", text: message }],
       },
     });
-
-    if (result.error) {
-      throw new Error(`发送 prompt 失败: ${JSON.stringify(result.error)}`);
-    }
-    return {
-      sessionID,
-      data: result.data,
-    } satisfies PromptResult;
+    const data = unwrapResult(result, "发送 prompt 失败");
+    return { sessionID, info: data.info, parts: data.parts };
   }
 
   /**
    * 发送 prompt 并以异步方式返回（不等待模型完成）。
    *
    * 适用于需要立即返回、通过事件或轮询获取结果的场景。
+   * 该接口成功时返回 204 No Content，因此没有响应体。
    *
    * @param client - OpencodeClient 实例
    * @param sessionID - 目标会话 ID
    * @param message - 要发送的消息文本内容
-   * @returns 异步响应数据
+   * @param options - 可选的模型/agent/system 覆盖参数
    */
   static async sendPromptAsync(
     client: OpencodeClient,
     sessionID: string,
     message: string,
-  ) {
+    options?: SendPromptOptions,
+  ): Promise<void> {
     const result = await client.session.promptAsync({
       path: { id: sessionID },
+      query: { directory: options?.directory },
       body: {
+        model: options?.model,
+        agent: options?.agent,
+        system: options?.system,
         parts: [{ type: "text", text: message }],
       },
     });
-
-    if (result.error) {
-      throw new Error(`发送异步 prompt 失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    unwrapResult(result, "发送异步 prompt 失败");
   }
 
   /**
    * 获取会话的消息列表。
    *
+   * 每条记录包含 `info`（消息元信息，区分 user/assistant）
+   * 和 `parts`（实际内容分片，如文本、工具调用等）。
+   *
    * @param client - OpencodeClient 实例
    * @param sessionID - 会话 ID
    * @returns 消息列表
    */
-  static async getMessages(client: OpencodeClient, sessionID: string) {
+  static async getMessages(
+    client: OpencodeClient,
+    sessionID: string,
+  ): Promise<Array<{ info: Message; parts: Part[] }>> {
     const result = await client.session.messages({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`获取消息列表失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "获取消息列表失败");
   }
 
   /**
@@ -184,16 +200,12 @@ export class SessionManager {
     client: OpencodeClient,
     sessionID: string,
     messageID: string,
-  ) {
+  ): Promise<Session> {
     const result = await client.session.fork({
       path: { id: sessionID },
       body: { messageID },
     });
-
-    if (result.error) {
-      throw new Error(`Fork 会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "Fork 会话失败");
   }
 
   /**
@@ -201,17 +213,13 @@ export class SessionManager {
    *
    * @param client - OpencodeClient 实例
    * @param sessionID - 会话 ID
-   * @returns diff 数据（文件变更的增删行数列表）
+   * @returns diff 数据（每个文件的前后内容及增删行数）
    */
-  static async getSessionDiff(client: OpencodeClient, sessionID: string) {
+  static async getSessionDiff(client: OpencodeClient, sessionID: string): Promise<FileDiff[]> {
     const result = await client.session.diff({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`获取 diff 失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "获取 diff 失败");
   }
 
   /**
@@ -219,17 +227,13 @@ export class SessionManager {
    *
    * @param client - OpencodeClient 实例
    * @param sessionID - 会话 ID
-   * @returns 汇总结果
+   * @returns 是否汇总成功
    */
-  static async summarizeSession(client: OpencodeClient, sessionID: string) {
+  static async summarizeSession(client: OpencodeClient, sessionID: string): Promise<boolean> {
     const result = await client.session.summarize({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`汇总会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "汇总会话失败");
   }
 
   /**
@@ -239,15 +243,11 @@ export class SessionManager {
    * @param sessionID - 父会话 ID
    * @returns 子会话列表
    */
-  static async getChildren(client: OpencodeClient, sessionID: string) {
+  static async getChildren(client: OpencodeClient, sessionID: string): Promise<Session[]> {
     const result = await client.session.children({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`获取子会话失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "获取子会话失败");
   }
 
   /**
@@ -257,15 +257,13 @@ export class SessionManager {
    *
    * @param client - OpencodeClient 实例
    * @param sessionID - 要删除的会话 ID
+   * @returns 是否删除成功
    */
-  static async deleteSession(client: OpencodeClient, sessionID: string) {
+  static async deleteSession(client: OpencodeClient, sessionID: string): Promise<boolean> {
     const result = await client.session.delete({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`删除会话失败: ${JSON.stringify(result.error)}`);
-    }
+    return unwrapResult(result, "删除会话失败");
   }
 
   /**
@@ -273,15 +271,13 @@ export class SessionManager {
    *
    * @param client - OpencodeClient 实例
    * @param sessionID - 要中止的会话 ID
+   * @returns 是否中止成功
    */
-  static async abortSession(client: OpencodeClient, sessionID: string) {
+  static async abortSession(client: OpencodeClient, sessionID: string): Promise<boolean> {
     const result = await client.session.abort({
       path: { id: sessionID },
     });
-
-    if (result.error) {
-      throw new Error(`中止会话失败: ${JSON.stringify(result.error)}`);
-    }
+    return unwrapResult(result, "中止会话失败");
   }
 
   /**
@@ -291,19 +287,15 @@ export class SessionManager {
    *
    * @param client - OpencodeClient 实例
    * @param directory - 项目目录（可选）
-   * @returns 会话状态字典
+   * @returns 会话状态字典（key 为 sessionID）
    */
   static async getSessionStatus(
     client: OpencodeClient,
     directory?: string,
-  ) {
+  ): Promise<Record<string, SessionStatus>> {
     const result = await client.session.status({
       query: { directory },
     });
-
-    if (result.error) {
-      throw new Error(`获取会话状态失败: ${JSON.stringify(result.error)}`);
-    }
-    return result.data;
+    return unwrapResult(result, "获取会话状态失败");
   }
 }

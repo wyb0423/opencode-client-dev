@@ -53,13 +53,15 @@
 | `client.session.diff({ path: { id } })` | 获取会话 diff | `id` |
 | `client.session.summarize({ path: { id } })` | 汇总会话 | `id` |
 | `client.session.messages({ path: { id } })` | 消息列表 | `id` |
-| `client.session.prompt({ path: { id }, body })` | 发送 prompt（同步） | `id`, `parts: [{ type: "text", text: "..." }]` |
-| `client.session.promptAsync({ path: { id }, body })` | 发送 prompt（异步） | 同上 |
+| `client.session.prompt({ path: { id }, body })` | 发送 prompt（同步） | `id`；`body.parts`（必填，`TextPartInput \| FilePartInput \| AgentPartInput \| SubtaskPartInput`），及可选的 `model`、`agent`、`system`、`messageID`、`noReply`、`tools` |
+| `client.session.promptAsync({ path: { id }, body })` | 发送 prompt（异步，204 无响应体） | 同 `prompt` |
 | `client.session.message({ path: { id, messageId } })` | 获取单条消息 | `id`, `messageId` |
 | `client.session.command({ path: { id }, body })` | 发送命令 | `id`, `command` |
 | `client.session.shell({ path: { id }, body })` | 执行 shell | `id`, `command` |
 | `client.session.revert({ path: { id }, body })` | 回退消息 | `id`, `messageID` |
 | `client.session.unrevert({ path: { id } })` | 恢复回退 | `id` |
+
+> **`session.messages` 响应结构**：`Array<{ info: Message; parts: Array<Part> }>`。角色在 `info.role`（`Message = UserMessage | AssistantMessage`），文本内容在 `parts[]` 中（需筛选 `part.type === "text"` 后取 `part.text`），**不是**直接在数组项上的 `role`/`content` 字段。
 
 ---
 
@@ -67,9 +69,9 @@
 
 | 方法 | 说明 | 关键参数 |
 |------|------|----------|
-| `client.file.list({ query: { path } })` | 列出目录 | `path` (可选) |
-| `client.file.read({ query: { path } })` | 读取文件 | `path` |
-| `client.file.status({ query: { path } })` | 文件状态 | `path` (可选) |
+| `client.file.list({ query: { path, directory } })` | 列出目录 | `path` (必填), `directory` (可选) |
+| `client.file.read({ query: { path, directory } })` | 读取文件 | `path` (必填), `directory` (可选) |
+| `client.file.status({ query: { directory } })` | 文件状态 | `directory` (可选，**无** `path` 参数) |
 
 ---
 
@@ -77,9 +79,13 @@
 
 | 方法 | 说明 | 关键参数 |
 |------|------|----------|
-| `client.find.text({ query: { pattern, path } })` | 搜索文本 | `pattern`, `path` (可选) |
-| `client.find.files({ query: { pattern, path } })` | 查找文件 | `pattern`, `path` (可选) |
-| `client.find.symbols({ query: { query } })` | 搜索符号 | `query` |
+| `client.find.text({ query: { pattern, directory } })` | 搜索文本 | `pattern`, `directory` (可选) |
+| `client.find.files({ query: { query, directory, dirs } })` | 查找文件 | `query` (glob), `directory` (可选), `dirs` (是否含目录) |
+| `client.find.symbols({ query: { query, directory } })` | 搜索符号 | `query`, `directory` (可选) |
+
+> **`find.text` 响应结构**：ripgrep JSON 格式 `Array<{ path: { text }; lines: { text }; line_number; absolute_offset; submatches }>` —— 路径在 `path.text`，行号在 `line_number`，**不是** `{ file, line }` 这种扁平字段。
+>
+> **`find.files` 响应结构**：`Array<string>`（纯路径字符串数组），**不是**对象数组，无需 `.path`/`.file` 取值。
 
 ---
 
@@ -88,8 +94,10 @@
 | 方法 | 说明 | 关键参数 |
 |------|------|----------|
 | `client.config.get()` | 获取配置 | — |
-| `client.config.update({ body })` | 更新配置 | 配置键值对 |
+| `client.config.update({ body })` | 更新配置 | `body: Config`（部分或全部字段，与服务端当前配置合并） |
 | `client.config.providers()` | 列出配置中的 provider | — |
+
+> v1 的 `Config` 类型（`dist/gen/types.gen.d.ts`）不包含密码/CORS 等访问控制字段，参见 README「安全说明」。
 
 ---
 
@@ -101,6 +109,8 @@
 | `client.provider.auth()` | 获取 provider 认证方法 |
 | `client.provider.oauth.authorize({ path: { providerID } })` | OAuth 授权 |
 | `client.provider.oauth.callback({ query: { code, state } })` | OAuth 回调 |
+
+> **`provider.list` 响应结构**：`{ all: Array<{ id, name, env, models, ... }>; default: Record<string, string>; connected: string[] }` —— provider 列表在 `.all`（**不是** `.providers`），默认模型映射在 `.default`。
 
 ---
 
@@ -173,10 +183,10 @@
 
 | 方法 | 说明 |
 |------|------|
-| `client.event.subscribe({ signal })` | 订阅 SSE 事件流（返回 AsyncGenerator） |
-| `client.global.event({ signal })` | 获取全局 SSE 事件 |
+| `client.event.subscribe({ signal })` | 项目级 SSE（`/event`）。返回 `{ stream: AsyncGenerator<Event> }` —— 需迭代 `.stream`，条目为 `Event = { type, properties }` |
+| `client.global.event({ signal })` | 全局 SSE（`/global/event`），跨项目实例。返回 `{ stream: AsyncGenerator<GlobalEvent> }`，条目为 `GlobalEvent = { directory, payload: Event }` |
 
-关键事件类型：
+`Event` 是一个 30+ 变体的判别联合类型（完整定义见 `dist/gen/types.gen.d.ts` 中的 `Event`），本库的 `OpencodeEventType` 直接从中派生。示例事件类型：
 
 | 事件 | 说明 |
 |------|------|

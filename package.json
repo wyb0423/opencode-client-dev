@@ -14,7 +14,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.examples.json",
+    "check:src": "tsc --noEmit",
+    "check:examples": "tsc --noEmit -p tsconfig.examples.json",
     "clean": "rm -rf dist"
   },
   "dependencies": {
